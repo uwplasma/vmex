@@ -679,7 +679,8 @@ def test_traced_pullback_runs_the_host_schur_lane(monkeypatch):
     monkeypatch.setattr(fbi, "_host_boundary_schur_adjoint",
                         lambda *_a, **_k: (_ for _ in ()).throw(failure))
     with pytest.raises(Exception, match="AdjointSolveError: stalled"):
-        jax.jit(lambda value: fbi._solve_bwd_impl(cfg, saved, value))(2.0 * bar)
+        # Blocks: an accelerator dispatches asynchronously and raises on use.
+        jax.block_until_ready(jax.jit(lambda value: fbi._solve_bwd_impl(cfg, saved, value))(2.0 * bar))
     assert im._HOST_ERROR == [failure]
     im._HOST_ERROR.clear()
 
@@ -995,7 +996,14 @@ def test_an_unanchored_solve_is_never_certified(monkeypatch):
                for leaf in jax.tree.leaves(cotangents))
 
 
-def test_anchor_linear_solve_is_a_newton_correction_of_the_coupled_residual():
+@pytest.fixture
+def on_the_cpu():
+    """Arrays the test builds itself land on the CPU, beside a ``device="cpu"`` config."""
+    with jax.default_device(jax.local_devices(backend="cpu")[0]):
+        yield
+
+
+def test_anchor_linear_solve_is_a_newton_correction_of_the_coupled_residual(on_the_cpu):
     """The staged anchor solve inverts the exact coupled Jacobian at ``z``.
 
     Real lanes on a small deck: bulk block factors and NESTOR's dense edge
