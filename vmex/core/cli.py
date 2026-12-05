@@ -84,12 +84,9 @@ _PLOT_AUTO = "__vmex_plot_auto__"
 
 
 def _package_version() -> str:
-    try:
-        from importlib.metadata import version
+    from .._compat import declared
 
-        return version("vmex")
-    except Exception:  # pragma: no cover - metadata unavailable in-place
-        return "unknown"
+    return declared()[0]
 
 
 # ---------------------------------------------------------------------------
@@ -1101,9 +1098,9 @@ def _run_neoclassical(wout_path: Path, args, outdir: Path, *, emit, quiet: bool)
     own split of the pressure, and VMEX's Redl ``<j.B>`` on the same profiles
     is drawn beside DKX's.
     """
-    from .._compat import OPTIONAL_MINIMUMS
+    from .._compat import floor
 
-    pin = f'"dkx>={OPTIONAL_MINIMUMS["dkx"]}"'
+    pin = f'"dkx>={floor("dkx")}"'
     try:
         from dkx.representative import run_representative
     except ImportError as exc:
